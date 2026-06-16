@@ -47,7 +47,7 @@ public:
 	float HedefTurSayisi;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vida Bilgisi")
 	float AtilanTurSayisi;
-
+//deneme
 	UFUNCTION()
 	void OnVidaOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, 
 							UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, 
