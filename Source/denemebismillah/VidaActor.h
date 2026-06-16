@@ -8,6 +8,7 @@ class UStaticMeshComponent;
 class UBoxComponent;
 class USceneComponent;
 
+
 UCLASS()
 class DENEMEBISMILLAH_API AVidaActor : public AActor
 {
@@ -47,6 +48,15 @@ public:
 	float HedefTurSayisi;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vida Bilgisi")
 	float AtilanTurSayisi;
+	// Küpün düşmeden önceki ilk yerini ve açısını hafızada tutacak olan değişken
+	FTransform IlkKupKonumu;
+	// Alt tarafta duracak sabit tahta/küp
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vida Bilesenleri")
+	UStaticMeshComponent* SabitKup;
+
+	// Sökülünce yere düşecek olan üstteki tahta/küp
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vida Bilesenleri")
+	UStaticMeshComponent* DusecekKup;
 //deneme
 	UFUNCTION()
 	void OnVidaOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, 
