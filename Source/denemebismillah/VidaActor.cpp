@@ -15,18 +15,33 @@ AVidaActor::AVidaActor()
 	BoxComponent = CreateDefaultSubobject<UBoxComponent>(TEXT("BoxComponent"));
 	BoxComponent->SetupAttachment(RootComponent);
 	BoxComponent->SetBoxExtent(FVector(20.f, 20.f, 40.f));
+	SabitKup = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SabitKup"));
+	SabitKup->SetupAttachment(RootComponent);
+
+	// 5. Düşecek Küpü oluştur ve köke bağla
+	DusecekKup = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DusecekKup"));
+	DusecekKup->SetupAttachment(RootComponent);
+	
+	// Başlangıçta düşecek küpün fiziğini güvenlik amacıyla kodla kapatıyoruz (Havada asılı kalsın)
+	DusecekKup->SetSimulatePhysics(false);
 
 	DonmeHizi = 360.0f;  
 	VidaHatvesi = 15.0f; 
 	bSaatYonu = true;      
 	bVidaliyorMu = false;  
 	HedefTurSayisi= 5.0f;
-	AtilanTurSayisi = 0.0f;
+	
 }
 
 void AVidaActor::BeginPlay()
 {
 	Super::BeginPlay();
+	AtilanTurSayisi = HedefTurSayisi;
+	if (DusecekKup)
+	{
+		// Küpün başlangıçtaki pozisyonunu, dönüşünü ve boyutunu (Transform) hafızaya al
+		IlkKupKonumu = DusecekKup->GetRelativeTransform();
+	}
 	
 	BoxComponent->OnComponentBeginOverlap.AddDynamic(this, &AVidaActor::OnVidaOverlapBegin);
 }
@@ -47,44 +62,63 @@ void AVidaActor::OnVidaOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor*
 
 void AVidaActor::Tick(float DeltaTime)
 {
-	Super::Tick(DeltaTime);
+    Super::Tick(DeltaTime);
 
-	
+    if (bVidaliyorMu)
+    {
+        // E tuşu (true) = Yukarı çık/Sökül (-1 çarpan), R tuşu (false) = Aşağı in/Sıkıl (+1 çarpan)
+        float YonCarpan = bSaatYonu ? -1.0f : 1.0f; 
+        float DeltaDonus = DonmeHizi * DeltaTime * YonCarpan;
+    
+        float GelecekTur = AtilanTurSayisi + (DeltaDonus / 360.0f);
 
-		if (bVidaliyorMu)
-		{
-			// 1. Durum: Saat yönünde (ileri) sıkıyoruz ve hedef tura ulaştık mı?
-			if (bSaatYonu && AtilanTurSayisi >= HedefTurSayisi)
-			{
-				bVidaliyorMu = false;             
-				AtilanTurSayisi = HedefTurSayisi; 
-			}
-			// 2. Durum: Saat yönünün tersine (geri) söküyoruz ve tamamen dışarı çıktık mı?
-			else if (!bSaatYonu && AtilanTurSayisi <= 0.0f)
-			{
-				bVidaliyorMu = false;             
-				AtilanTurSayisi = 0.0f;            
-			}
+        // 1. DURUM: E Tuşuna basıyoruz (Yukarı çıkıyoruz) ve tamamen söküldü mü (0'a ulaştı mı)?
+        if (bSaatYonu && GelecekTur <= 0.0f)
+        {
+            DeltaDonus = (0.0f - AtilanTurSayisi) * 360.0f; 
+            AtilanTurSayisi = 0.0f;
+            bVidaliyorMu = false;
 
-			// Yukarıdaki if şartları motoru kapatmadıysa burası çalışır
-			if (bVidaliyorMu)
-			{
-				float YonCarpan = bSaatYonu ? 1.0f : -1.0f;
-				float DeltaDonus = DonmeHizi * DeltaTime * YonCarpan;
-				float DeltaIlerleme = (DeltaDonus / 360.0f) * VidaHatvesi;
+            // --- KÜPÜ DÜŞÜRME ---
+            if (DusecekKup)
+            {
+                DusecekKup->SetSimulatePhysics(true);
+            }
+        }
+        // 2. DURUM: R Tuşuna basıyoruz (Aşağı iniyoruz) ve sonuna kadar sıkıldı mı (Hedefe ulaştı mı)?
+        else if (!bSaatYonu && GelecekTur >= HedefTurSayisi)
+        {
+            DeltaDonus = (HedefTurSayisi - AtilanTurSayisi) * 360.0f; 
+            AtilanTurSayisi = HedefTurSayisi;
+            bVidaliyorMu = false;
 
-				// Fiziksel dönüş ve ilerlemeyi uygula
-				AddActorLocalRotation(FRotator(0.f, DeltaDonus, 0.f));
-				AddActorLocalOffset(FVector(0.f, 0.f, DeltaIlerleme));
+            // --- KÜPÜ ESKİ YERİNE GERİ ÇEKME (RESET) ---
+            if (DusecekKup)
+            {
+                // 1. Fiziğini kapat (yerçekimini durdur)
+                DusecekKup->SetSimulatePhysics(false);
+                
+                // 2. Düşerken koptuğu için, onu zorla tekrar RootComponent'e (Vidaya) bağla
+                DusecekKup->AttachToComponent(RootComponent, FAttachmentTransformRules::KeepRelativeTransform);
+                
+                // 3. Oyunun başında hafızaya aldığımız o ilk koordinatlarına ışınla
+                DusecekKup->SetRelativeTransform(IlkKupKonumu);
+            }
+        }
+        else
+        {
+            AtilanTurSayisi = GelecekTur;
+        }
 
-				// Tur sayacını güncelle
-				AtilanTurSayisi += (DeltaDonus / 360.0f);
-			}
+        // Sadece vida mesh'ini kendi ekseninde döndür
+        VidaMesh->AddLocalRotation(FRotator(0.f, DeltaDonus, 0.f));
+    
+        float DeltaIlerleme = -(DeltaDonus / 360.0f) * VidaHatvesi;
+        VidaMesh->AddLocalOffset(FVector(0.f, 0.f, DeltaIlerleme));
 
-			
-			if (GEngine)
-			{
-				GEngine->AddOnScreenDebugMessage(1, 0.1f, FColor::Cyan, FString::Printf(TEXT("Atilan Tur: %.2f / %.2f"), AtilanTurSayisi, HedefTurSayisi));
-			}
-		} 
-	}
+        if (GEngine)
+        {
+            GEngine->AddOnScreenDebugMessage(1, 0.1f, FColor::Cyan, FString::Printf(TEXT("Mevcut Tur: %.2f / %.2f"), AtilanTurSayisi, HedefTurSayisi));
+        }
+    }
+}
