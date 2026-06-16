@@ -1,0 +1,11 @@
+# Unreal Engine geçici klasörleri
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+
+# Rider ve VS geçici dosyaları
+.idea/
+.vs/
+*.sln
+*.suo
